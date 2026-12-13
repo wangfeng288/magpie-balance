@@ -1,3 +1,7 @@
+<p align="center">
+  <img src="docs/social-preview.png" alt="Magpie Balance for DSH · DSH 侧边栏 Magpie 余额插件" width="100%">
+</p>
+
 # Magpie 余额 / Magpie Balance
 
 在 DSH 左侧边栏底部、设置按钮上方显示 Magpie 余额概览。
