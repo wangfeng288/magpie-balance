@@ -4,9 +4,20 @@ window.__ModuleLoader__.load({
     const React = require('react')
     const h = React.createElement
 
+    // Layout of this browser half:
+    //   1. locale dictionaries (zh, en) and the injected CSS
+    //   2. pure view-model helpers (window names, kind/check-in labels, formatting)
+    //   3. icon components
+    //   4. the useBalance data hook
+    //   5. presentational components (WindowRow, AggregateBar, AccountCard, BalanceDialog)
+    //   6. BalanceAction: the sidebar trigger + panel, and the slot registration
+
     const NS = 'magpie-balance'
     const ENDPOINT = 'magpie-balance/api/summary'
     const POLL_MS = 5 * 60 * 1000
+    // Percentage thresholds shared by the summary, window bars and low-balance alert.
+    const WARN_PCT = 20
+    const LOW_ALERT_PCT = 10
 
     const zh = {
       trigger: '余额',
@@ -335,10 +346,6 @@ window.__ModuleLoader__.load({
         font-family: inherit;
         font-size: 14px;
         line-height: 1.45;
-      }
-      .mb-dialog::backdrop {
-        background: rgba(0, 0, 0, 0.18);
-        backdrop-filter: blur(1px);
       }
       .mb-panel {
         display: flex;
@@ -775,6 +782,9 @@ window.__ModuleLoader__.load({
       }
     `
 
+    // -------------------------------------------------------------------------
+    // Pure view-model helpers
+    // -------------------------------------------------------------------------
     function translateWindowName(name, t) {
       if (typeof name !== 'string' || name.trim() === '') return t('noData')
       if (typeof document === 'undefined' || !document.documentElement.lang.toLowerCase().startsWith('zh')) {
@@ -922,7 +932,7 @@ window.__ModuleLoader__.load({
       if (lowest !== undefined) {
         return {
           label: t('summaryLowest', { value: formatPercent(lowest) }),
-          tone: lowest < 20 ? 'warn' : 'ok',
+          tone: lowest < WARN_PCT ? 'warn' : 'ok',
         }
       }
       if (emptyBalances.length > 0) return { label: t('summaryEmptyBalance'), tone: 'warn' }
@@ -949,6 +959,9 @@ window.__ModuleLoader__.load({
       return Array.from(text)[0].toUpperCase()
     }
 
+    // -------------------------------------------------------------------------
+    // Icons
+    // -------------------------------------------------------------------------
     function WalletIcon({ size = 16 }) {
       return h('svg', {
         width: size,
@@ -1046,6 +1059,9 @@ window.__ModuleLoader__.load({
       )
     }
 
+    // -------------------------------------------------------------------------
+    // Data hook
+    // -------------------------------------------------------------------------
     function useBalance() {
       const [state, setState] = React.useState({
         status: 'loading',
@@ -1120,6 +1136,9 @@ window.__ModuleLoader__.load({
       return { state, refresh, reload }
     }
 
+    // -------------------------------------------------------------------------
+    // Presentational components
+    // -------------------------------------------------------------------------
     function WindowRow({ window, entryName, t }) {
       const name = translateWindowName(window?.name, t)
       const hasNumber = typeof window?.remaining === 'number' && !window.text
@@ -1130,7 +1149,7 @@ window.__ModuleLoader__.load({
           ? 'idle'
           : remaining <= 0
             ? 'danger'
-            : remaining < 20
+            : remaining < WARN_PCT
               ? 'warn'
               : 'ok'
       const value = window?.unlimited
@@ -1173,9 +1192,9 @@ window.__ModuleLoader__.load({
     function AggregateBar({ aggregate, t }) {
       const tone = aggregate === null
         ? 'idle'
-        : aggregate < 10
+        : aggregate < LOW_ALERT_PCT
           ? 'danger'
-          : aggregate < 20
+          : aggregate < WARN_PCT
             ? 'warn'
             : 'ok'
       const value = aggregate === null
@@ -1272,6 +1291,9 @@ window.__ModuleLoader__.load({
       )
     }
 
+    // -------------------------------------------------------------------------
+    // Panel dialog
+    // -------------------------------------------------------------------------
     function BalanceDialog({ open, onClose, state, refresh, t, triggerRef, aggregate }) {
       const ref = React.useRef(null)
       const bodyRef = React.useRef(null)
@@ -1386,7 +1408,9 @@ window.__ModuleLoader__.load({
       const showBanners = !(state.status === 'error' && entries === null)
       const body = h(React.Fragment, null,
         showBanners && state.stale
-          ? h('div', { className: 'mb-banner mb-warn', role: 'status' }, t('stale'))
+          ? h('div', { className: 'mb-banner mb-warn', role: 'status' },
+            t('stale'),
+            state.warning ? ` — ${state.warning}` : '')
           : null,
         showBanners && state.error
           ? h('div', { className: 'mb-banner mb-danger', role: 'status' }, errorText(state.error, t))
@@ -1458,6 +1482,9 @@ window.__ModuleLoader__.load({
       )
     }
 
+    // -------------------------------------------------------------------------
+    // Sidebar trigger + plugin wiring
+    // -------------------------------------------------------------------------
     function BalanceAction({ wide, t }) {
       const translate = typeof t === 'function' ? t : (key) => key
       const [open, setOpen] = React.useState(false)
@@ -1476,7 +1503,7 @@ window.__ModuleLoader__.load({
       }, [open, reload, state.data, state.updatedAt])
 
       React.useEffect(() => {
-        const low = aggregate !== null && aggregate < 10
+        const low = aggregate !== null && aggregate < LOW_ALERT_PCT
         if (open) {
           if (alertTimer.current !== undefined) {
             window.clearTimeout(alertTimer.current)
@@ -1533,11 +1560,11 @@ window.__ModuleLoader__.load({
             'aria-expanded': open,
             'aria-label': translate('openAria', { summary: accessibleSummary }),
             title: isStale ? translate('stale') : `${translate('trigger')} · ${accessibleSummary}`,
-            onClick: () => setOpen((current) => {
-              const next = !current
-              if (next) setAlertVisible(false)
-              return next
-            }),
+            onClick: () => {
+              // Clear any low-balance alert before (un)opening the panel.
+              setAlertVisible(false)
+              setOpen((current) => !current)
+            },
           },
             h('span', { className: 'mb-triggerIcon' },
               h(WalletIcon, { size: wide ? 16 : 18 }),
