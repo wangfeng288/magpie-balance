@@ -1,6 +1,6 @@
 {
   "name": "@local/magpie-balance",
-  "version": "1.3.0",
+  "version": "1.3.1",
   "private": true,
   "type": "module",
   "description": "Magpie balance at the bottom of the DSH sidebar",
@@ -13,7 +13,8 @@
     "quota"
   ],
   "engines": {
-    "node": ">=20"
+    "node": ">=20",
+    "dsh": "^0.3.0-rc.1"
   },
   "exports": {
     ".": "./index.js",
@@ -45,6 +46,7 @@
       "immediately": true,
       "inject": [
         "@deepseek-ai/dsh-client-ui-sidebar",
+        "@deepseek-ai/dsh-client-ui-slots",
         "@deepseek-ai/dsh-client-locale"
       ]
     }

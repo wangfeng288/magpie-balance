@@ -14,24 +14,26 @@ import { MagpieError, statusFor } from './lib/errors.js'
 import { readSummary } from './lib/summary.js'
 import { sendJson } from './lib/util.js'
 
-export const inject = ['webServer', 'connection']
+// DSH 0.3.0-rc.1: the Host `connection` service no longer exposes
+// `requestRejection`. Route admission is enforced by the WebServer/Connection
+// layer through the route's `auth` policy, so only `webServer` is injected here.
+export const inject = ['webServer']
 
 /**
  * Register the quota summary route.
- * @param {{ webServer: any, connection: any, effect: Function }} ctx
+ * @param {{ webServer: any, effect: Function }} ctx
  * @param {{ gatewayUrl?: string }} [config]
  */
 export function apply(ctx, config = {}) {
   const route = {
     kind: 'exact',
     path: ROUTE,
+    // `required` makes the WebServer require a live (authenticated) Peer before
+    // dispatch, which replaces the old in-handler
+    // `ctx.connection.requestRejection(req)` origin/credential check removed in
+    // DSH 0.3.0-rc.1.
+    auth: 'required',
     handler: async (req, res) => {
-      const rejection = ctx.connection.requestRejection(req)
-      if (rejection !== undefined) {
-        res.writeHead(rejection)
-        res.end(rejection === 401 ? 'unauthorized' : 'forbidden')
-        return
-      }
       if (req.method !== 'GET') {
         res.writeHead(405, { allow: 'GET', 'content-type': 'text/plain; charset=utf-8' })
         res.end('Method not allowed')

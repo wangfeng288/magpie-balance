@@ -1,5 +1,15 @@
 # Changelog
 
+## 1.3.1
+
+适配 DSH 0.3.0-rc.1。
+
+### 适配
+- 宿主路由改用 WebServer 的 `auth: 'required'` 路由策略鉴权。DSH 0.3.0-rc.1 已不再在 `ctx.connection` 上提供 `requestRejection`，旧调用会让每个请求抛错（面板始终读取失败）。
+- 插件清单新增 `engines.dsh: "^0.3.0-rc.1"`，声明本版本面向的 DSH 范围。
+- 客户端 `dsh.client.inject` 补上 `@deepseek-ai/dsh-client-ui-slots`，与当前插槽服务所需的依赖对齐。
+- 测试改为断言路由声明 `auth: 'required'`，并移除对已删除 `requestRejection` 的桩实现。
+
 ## 1.3.0
 
 本次为结构重构并修复审查（Kimi K3.1 Pro）指出的问题，用户可见行为基本不变。

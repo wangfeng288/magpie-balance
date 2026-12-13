@@ -58,13 +58,12 @@ async function prepareConfig() {
   process.env.MAGPIE_CONFIG_DIR = dir
 }
 
-async function mount(magpieUrl, rejection) {
+async function mount(magpieUrl) {
   const routes = []
   const ctx = {
     logger: console,
     effect(fn) { const d = fn(); return () => d?.() },
     webServer: { register(route) { routes.push(route); return () => {} } },
-    connection: { requestRejection() { return rejection ?? undefined } },
   }
   const mod = await import(pathToFileURL(join(root, 'index.js')).href)
   mod.apply(ctx, { gatewayUrl: magpieUrl })
@@ -112,12 +111,14 @@ test('host route: kept cache, refresh, guards and merge', async () => {
   await new Promise((r) => magpie.server.close(r))
 })
 
-test('host route: requestRejection 403 is honoured', async () => {
+test('host route: declares auth "required" so the WebServer admits only a live Peer', async () => {
   await prepareConfig()
   const magpie = await startMagpie()
-  const { server, get } = await mount(magpie.url, 403)
-  const denied = await get('/magpie-balance/api/summary')
-  assert.equal(denied.status, 403)
+  const { server, routes } = await mount(magpie.url)
+  assert.equal(routes.length, 1, 'one route registered')
+  assert.equal(routes[0].kind, 'exact')
+  assert.equal(routes[0].path, '/magpie-balance/api/summary')
+  assert.equal(routes[0].auth, 'required', 'admission is delegated to the WebServer auth policy')
   await new Promise((r) => server.close(r))
   await new Promise((r) => magpie.server.close(r))
 })

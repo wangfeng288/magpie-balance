@@ -41,7 +41,6 @@ test('a slow kept read cannot overwrite a newer refresh result', async () => {
     logger: console,
     effect(fn) { const d = fn(); return () => d?.() },
     webServer: { register(route) { routes.push(route); return () => {} } },
-    connection: { requestRejection() { return undefined } },
   }
   const mod = await import(pathToFileURL(join(root, 'index.js')).href)
   mod.apply(ctx, { gatewayUrl: magpieUrl })

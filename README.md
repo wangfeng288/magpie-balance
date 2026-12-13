@@ -76,6 +76,11 @@ node scripts/build.mjs   # produce dist/<tarball> (validated) and its .sha256
 当前版本见 `package.json`；变更见 [CHANGELOG.md](./CHANGELOG.md)。
 See `package.json` for the current version and [CHANGELOG.md](./CHANGELOG.md) for changes.
 
+## 兼容性 / Compatibility
+
+面向 DSH **0.3.0-rc.1**：宿主路由采用 WebServer 的 `auth: 'required'` 策略，早期版本的 `ctx.connection.requestRejection` 已移除；客户端依赖 `@deepseek-ai/dsh-client-ui-sidebar`、`@deepseek-ai/dsh-client-ui-slots` 与 `@deepseek-ai/dsh-client-locale`。
+Targets DSH **0.3.0-rc.1**: the Host route uses the WebServer `auth: 'required'` policy (the older `ctx.connection.requestRejection` no longer exists); the client depends on `@deepseek-ai/dsh-client-ui-sidebar`, `@deepseek-ai/dsh-client-ui-slots` and `@deepseek-ai/dsh-client-locale`.
+
 ## 许可 / License
 
 MIT，见 [LICENSE](./LICENSE)。
