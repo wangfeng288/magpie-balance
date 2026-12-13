@@ -8,7 +8,7 @@ import { fileURLToPath, pathToFileURL } from 'node:url'
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..')
 
-test('refresh during a kept read still re-reads upstream', async () => {
+test('a slow kept read cannot overwrite a newer refresh result', async () => {
   process.env.MAGPIE_CONFIG_DIR = await mkdtemp(join(tmpdir(), 'magpie-refresh-race-'))
   let quotaCalls = 0
   const magpie = http.createServer((req, res) => {
@@ -19,10 +19,16 @@ test('refresh during a kept read still re-reads upstream', async () => {
     }
     if (req.url?.startsWith('/v1/magpie/quotas')) {
       quotaCalls += 1
+      const call = quotaCalls
+      // First (kept) call is slow, second (refresh) call is fast, so the older
+      // request finishes last and must NOT win the cache.
+      const delay = call === 1 ? 150 : 10
       setTimeout(() => {
         res.writeHead(200, { 'content-type': 'application/json' })
-        res.end(JSON.stringify({ object: 'list', data: [{ provider: 'alpha', name: 'Alpha', kind: 'subscription', windows: [{ name: 'Weekly', remaining: 40 }] }] }))
-      }, 80)
+        res.end(JSON.stringify({ object: 'list', data: [
+          { provider: 'alpha', name: 'Alpha', kind: 'subscription', windows: [{ name: 'Weekly', remaining: call === 1 ? 40 : 90 }] },
+        ] }))
+      }, delay)
       return
     }
     res.writeHead(404); res.end()
@@ -44,14 +50,19 @@ test('refresh during a kept read still re-reads upstream', async () => {
   const base = `http://127.0.0.1:${server.address().port}`
   const get = (path) => fetch(base + path).then(async (r) => ({ status: r.status, body: await r.json() }))
 
-  const first = get('/magpie-balance/api/summary?kept=1')
+  const slowKept = get('/magpie-balance/api/summary?kept=1')
   await new Promise((r) => setTimeout(r, 10))
-  const second = get('/magpie-balance/api/summary?refresh=1')
-  const [a, b] = await Promise.all([first, second])
-  assert.equal(a.status, 200)
-  assert.equal(b.status, 200)
-  assert.equal(b.body.kept, false, 'concurrent refresh is a real refresh')
-  assert.equal(quotaCalls, 2, 'both kept and refresh reached upstream')
+  const fastRefresh = get('/magpie-balance/api/summary?refresh=1')
+  const [keptRes, refreshRes] = await Promise.all([slowKept, fastRefresh])
+  assert.equal(keptRes.status, 200)
+  assert.equal(refreshRes.status, 200)
+  assert.equal(refreshRes.body.kept, false)
+  assert.equal(quotaCalls, 2)
+
+  // The refresh committed, so the next kept read must go upstream again rather
+  // than being served from a cache the slow kept may have written.
+  await get('/magpie-balance/api/summary?kept=1')
+  assert.equal(quotaCalls, 3, 'newest refresh must own the cache; no stale overwrite')
 
   await new Promise((r) => server.close(r))
   await new Promise((r) => magpie.close(r))

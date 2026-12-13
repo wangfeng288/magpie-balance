@@ -20,11 +20,14 @@ Shows a Magpie balance overview at the bottom of the DSH left sidebar, above Set
 
 ## 数据来源 / Data source
 
-插件只读取本机 Magpie 网关（默认 `http://127.0.0.1:3425`）的 `/v1/magpie/quotas`。数据不会发送到任何其他服务，插件不包含遥测。
-Reads only from your local Magpie gateway (default `http://127.0.0.1:3425`) at `/v1/magpie/quotas`. Data is never sent anywhere else; there is no telemetry.
+插件只从本机的 Magpie 网关（默认 `http://127.0.0.1:3425`）读取 `/v1/magpie/quotas`，不包含任何遥测，也不会把数据发送到其他服务。
+Reads only from the Magpie gateway on this machine (default `http://127.0.0.1:3425`) at `/v1/magpie/quotas`. No telemetry, and data is never sent anywhere else.
 
-Magpie 需正在运行。首次打开使用 Magpie 的 `?kept=1` 缓存读数；点击「刷新」才会让 Magpie 重新向各供应商读取额度。
-Magpie must be running. The first open uses Magpie's kept snapshot (`?kept=1`); **Refresh** asks Magpie to re-read every provider.
+出于安全，默认**只接受 loopback 网关**（localhost / 127.0.0.1 / ::1）；网关探测请求不携带凭据，额度请求才会带上 `MAGPIE_API_KEY`。如确需连接远程 Magpie，必须显式设置 `MAGPIE_ALLOW_REMOTE=1`，并自行确认该地址可信。
+For safety, only **loopback gateways** (localhost / 127.0.0.1 / ::1) are accepted by default; the discovery probe sends no credentials, and only the quota read carries `MAGPIE_API_KEY`. To use a remote Magpie you must set `MAGPIE_ALLOW_REMOTE=1` explicitly and trust that address.
+
+插件加载后会读取一次 kept 快照，并每 5 分钟轮询 kept 读数；点击「刷新」才会让 Magpie 重新向各供应商读取额度。Magpie 需正在运行。
+On load the plugin reads a kept snapshot and then polls the kept reading every 5 minutes; **Refresh** makes Magpie re-read every provider. Magpie must be running.
 
 ## 配置 / Configuration
 
@@ -36,9 +39,10 @@ All optional, provided as environment variables:
 | `MAGPIE_URL` / `MAGPIE_GATEWAY_URL` | 显式指定网关地址 / explicit gateway URL |
 | `MAGPIE_API_KEY` | 网关需要鉴权时使用的 Bearer token / Bearer token if the gateway requires auth |
 | `MAGPIE_CONFIG_DIR` | Magpie 配置目录，默认 `~/.config/magpie` / Magpie config dir |
+| `MAGPIE_ALLOW_REMOTE` | 设为 `1` 才允许非 loopback 网关 / set to `1` to allow a non-loopback gateway |
 
-若未设置 `MAGPIE_URL`，插件会依次读取 `~/.config/magpie/gateway.json`、`%APPDATA%/magpie/gateway.json` 与默认地址。
-When `MAGPIE_URL` is unset, the plugin probes `~/.config/magpie/gateway.json`, `%APPDATA%/magpie/gateway.json` and the default address in order.
+若未设置 `MAGPIE_URL`，插件会依次探测 `~/.config/magpie/gateway.json`、`%APPDATA%/magpie/gateway.json` 与默认地址，并只使用其中的 loopback 地址。
+When `MAGPIE_URL` is unset, the plugin probes `~/.config/magpie/gateway.json`, `%APPDATA%/magpie/gateway.json` and the default address, using only loopback candidates.
 
 ## 安装 / Install
 
@@ -51,8 +55,8 @@ Disable/uninstall **Magpie Balance** to remove it; it never modifies Magpie's co
 ## 开发 / Development
 
 ```bash
-npm test            # Node built-in test suite (host route + client badge logic)
-node scripts/build.mjs   # produce dist/<tarball> and its .sha256
+npm test                 # Node built-in test suite (host route + client badge logic)
+node scripts/build.mjs   # produce dist/<tarball> (validated) and its .sha256
 ```
 
 目录结构 / Layout:
@@ -61,7 +65,7 @@ node scripts/build.mjs   # produce dist/<tarball> and its .sha256
 - `lib/` — 宿主端模块：gateway 发现、quota 传输、配置读取、摘要组装 / host modules
 - `client.js` — 浏览器端入口（DSH 以单文件方式加载）/ browser entry (loaded as a single file by DSH)
 - `test/` — `node:test` 用例 / tests
-- `scripts/build.mjs` — 打包脚本 / packaging script
+- `scripts/build.mjs` — 打包脚本（含产物校验）/ packaging script with artifact validation
 
 ## 版本 / Version
 

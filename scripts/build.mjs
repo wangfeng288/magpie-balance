@@ -20,6 +20,10 @@ const stagingPkg = join(staging, 'package')
 await rm(staging, { recursive: true, force: true })
 await mkdir(stagingPkg, { recursive: true })
 
+// package.json is always part of a real package even though it is never listed
+// in "files"; npm pack includes it implicitly, so stage it explicitly here.
+await cp(join(root, 'package.json'), join(stagingPkg, 'package.json'))
+
 /** Stage one entry from the package.json "files" list. */
 async function stageEntry(entry) {
   if (entry.endsWith('/')) {
@@ -48,6 +52,12 @@ const tarball = join(dist, name)
 await rm(tarball, { force: true })
 execFileSync('tar', ['-czf', tarball, '-C', staging, 'package'], { stdio: 'inherit' })
 await rm(staging, { recursive: true, force: true })
+
+// Fail fast if the tarball is missing anything a DSH install needs.
+const listing = execFileSync('tar', ['-tzf', tarball], { encoding: 'utf8' }).split(/\r?\n/)
+const required = ['package/package.json', 'package/index.js', 'package/client.js', 'package/lib/summary.js', 'package/locale/en.json']
+const missing = required.filter((entry) => !listing.includes(entry))
+if (missing.length > 0) throw new Error('tarball is missing: ' + missing.join(', '))
 
 const buf = await readFile(tarball)
 const sha = createHash('sha256').update(buf).digest('hex').toUpperCase()

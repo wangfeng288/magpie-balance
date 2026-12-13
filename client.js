@@ -835,8 +835,19 @@ window.__ModuleLoader__.load({
     }
 
     function formatPercent(value) {
+      if (!Number.isFinite(value)) return '—'
       const clamped = Math.max(0, Math.min(100, value))
       return Number.isInteger(clamped) ? String(clamped) : clamped.toFixed(1)
+    }
+
+    /**
+     * The finite 0-100 remaining percentage for a window, or undefined when the
+     * window is unlimited, is text-only, or carries a non-finite value.
+     */
+    function numericRemaining(window) {
+      if (window?.unlimited || window?.text) return undefined
+      if (typeof window?.remaining !== 'number' || !Number.isFinite(window.remaining)) return undefined
+      return Math.max(0, Math.min(100, window.remaining))
     }
 
     function uiLocale() {
@@ -891,9 +902,9 @@ window.__ModuleLoader__.load({
         const windows = Array.isArray(entry?.windows) ? entry.windows : []
         let lowest
         for (const window of windows) {
-          if (window?.unlimited) continue
-          if (typeof window?.remaining !== 'number' || window.text) continue
-          if (lowest === undefined || window.remaining < lowest) lowest = window.remaining
+          const remaining = numericRemaining(window)
+          if (remaining === undefined) continue
+          if (lowest === undefined || remaining < lowest) lowest = remaining
         }
         if (lowest !== undefined) perAccount.push(Math.max(0, Math.min(100, lowest)))
       }
@@ -920,9 +931,10 @@ window.__ModuleLoader__.load({
             hasUnlimited = true
             continue
           }
-          if (typeof window?.remaining !== 'number' || window.text) continue
-          if (lowest === undefined || window.remaining < lowest) lowest = window.remaining
-          if (window.remaining <= 0) usedUp = true
+          const remaining = numericRemaining(window)
+          if (remaining === undefined) continue
+          if (lowest === undefined || remaining < lowest) lowest = remaining
+          if (remaining <= 0) usedUp = true
         }
       }
 
@@ -1141,8 +1153,8 @@ window.__ModuleLoader__.load({
     // -------------------------------------------------------------------------
     function WindowRow({ window, entryName, t }) {
       const name = translateWindowName(window?.name, t)
-      const hasNumber = typeof window?.remaining === 'number' && !window.text
-      const remaining = hasNumber ? Math.max(0, Math.min(100, window.remaining)) : undefined
+      const remaining = numericRemaining(window)
+      const hasNumber = remaining !== undefined
       const tone = window?.unlimited
         ? 'ok'
         : remaining === undefined
@@ -1250,7 +1262,7 @@ window.__ModuleLoader__.load({
                   },
                     checkin.state !== 'none'
                       ? h('span', { className: 'mb-checkinMark', 'aria-hidden': true },
-                        checkin.state === 'claimed' ? '✓' : '×')
+                        checkin.state === 'claimed' ? '✓' : checkin.state === 'pending' ? '…' : '×')
                       : null,
                     checkin.label,
                   )
@@ -1317,6 +1329,7 @@ window.__ModuleLoader__.load({
         return () => { window.removeEventListener('resize', onResize) }
       }, [open, updatePlacement])
 
+      const wasOpen = React.useRef(false)
       React.useEffect(() => {
         const dialog = ref.current
         if (dialog === null) return
@@ -1330,7 +1343,12 @@ window.__ModuleLoader__.load({
         } else if (!open && dialog.open) {
           dialog.close()
         }
-      }, [open])
+        // Restore focus to the trigger when the panel closes (never on mount).
+        if (!open && wasOpen.current && triggerRef.current !== null) {
+          triggerRef.current.focus()
+        }
+        wasOpen.current = open
+      }, [open, triggerRef])
 
       React.useEffect(() => {
         if (!open) return undefined
