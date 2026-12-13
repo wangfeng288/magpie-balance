@@ -1,0 +1,3 @@
+- insert:
+    - id: magpie-balance
+      name: '@local/magpie-balance'

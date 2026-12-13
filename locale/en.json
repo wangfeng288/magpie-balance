@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "Magpie balance",
+    "description": "Shows a Magpie balance summary at the bottom of the left sidebar, above Settings. Open it to see an aggregate allowance bar, each account's remaining allowance, key balance and reset time, and each channel's daily auto-claim result (Claimed, Claim failed or No auto), and refresh on demand. When the aggregate allowance falls below 10%, a Balance low notice appears above the balance icon and closes automatically after 10 seconds. Readings come only from the local Magpie gateway and are not sent anywhere else; Magpie must be running."
+  }
+}
